@@ -59,6 +59,15 @@
 % 运行截图盒子（附录B用）
 \newtcolorbox{shotbox}{breakable, enhanced jigsaw, colback=black, colframe=black, boxrule=0pt, arc=0pt, left=1pt, right=1pt, top=1pt, bottom=1pt}
 
+% 可跨页的代码盒：附录 A2 长源码专用
+\newtcolorbox{longcodebox}{
+    colback=codebg, colframe=codebg, boxrule=0pt, arc=2pt,
+    left=0.6em, right=0.6em, top=0.5em, bottom=0.5em,
+    before skip=0.9em, after skip=0.9em,
+    breakable, enhanced jigsaw, pad at break*=1.5mm,
+}
+\lstset{style=vscode}
+
 \begin{document}
 
 % ==================== 封面 ====================
@@ -455,6 +464,30 @@ RNN 同设置 37.7 人，GRU 18.2 人）。版本 1 的两条架构缺陷（通�
 下一步可做：窗口长度消融（12/18/24）、多种子均值报告、季节差分作为第二目标。
 
 % ================================================================
+\section{加分项对照表}\label{sec:bonus}
+
+按任务书加分项要求，逐项对照如下（合计 +6）。各项均在同一代码库内实现，
+同种子 1031 可复现，结果见正文对应章节：
+
+\begin{table}[H]
+    \centering
+    \caption{加分项对照（合计 +6）}
+    \label{tab:bonus}
+    \begin{tabular}{lllc}
+        \toprule
+        加分项 & 本作业的实现 & 章节 & 分值 \\
+        \midrule
+        增加 GRU 对比 & RNN/GRU/LSTM 三方全同设置，门数与精度排序一致 & 第\ref{sec:gru}节 & +3 \\
+        对数变换对照 & log+差分 11.4 人胜纯差分 16.8 人，合 airline 模型设计 & 第\ref{sec:log}节 & +2 \\
+        更深层网络 & RNN/LSTM/GRU 均用 2 层堆叠（$L{=}2$），实验设置表写明 & 第\ref{sec:setup}节 & +1 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+未采用的加分项：双向 LSTM（用未来信息预测未来属时间泄漏，违背预测任务定义）、
+注意力机制（工作量超出本作业时间预算，留作下一步）。
+
+% ================================================================
 \section{AI 工具使用声明}\label{sec:ai}
 
 本作业使用 pi（编码代理）辅助：生成 data/models/trainer/main 四层结构初版、
@@ -476,5 +509,106 @@ B 线真实成绩为 11.4 人）。
 且加入外部数据会改变任务①“单序列预测”的定义；最终采纳的是其备选方案——
 从序列自身构造月份循环位置编码。另一次：AI 建议的“小批量+每轮随机采样”
 训练配方在小数据上学不动（预实验输给基线），改为全批量后达标。
+
+% ================================================================
+\appendix
+\section{文件清单与运行方式}\label{app:files}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ll}
+        \toprule
+        文件 & 职责 \\
+        \midrule
+        \texttt{src/data.py} & 数据下载缓存、7:2:1 时序切分、三通道特征、增量标签、滑窗采样 \\
+        \texttt{src/models.py} & RNNModel 与 LSTMModel 同构定义（3→32, 2 层 + Linear 头） \\
+        \texttt{src/trainer.py} & 训练循环、人数口径评估、checkpoint 存取与早停 \\
+        \texttt{src/main.py} & 实验编排：双模型训练对比、基线判定、损失曲线 \\
+        \texttt{scripts/ablation\_hidden.py} & 隐藏层 16/32/64/128 消融（第\ref{sec:hidden}节） \\
+        \texttt{scripts/gru\_compare.py} & RNN/GRU/LSTM 三方对比（第\ref{sec:gru}节） \\
+        \texttt{scripts/log\_compare.py} & 对数变换对照（第\ref{sec:log}节） \\
+        \texttt{README.md} & 复现步骤与结果速览 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+在 \texttt{assignment2/} 目录下运行（ROCm 环境）：
+
+\begin{longcodebox}
+\begin{lstlisting}[style=vscode,language={},numbers=none]
+$ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python src/data.py
+$ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python src/main.py
+$ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python scripts/ablation_hidden.py
+$ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python scripts/gru_compare.py
+$ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python scripts/log_compare.py
+\end{lstlisting}
+\end{longcodebox}
+
+主实验约 1 分钟（GPU 预热后双模型各约 0.4 s），三个脚本各约 1 分钟；
+数据集首次运行自动下载（约 2 KB）。
+
+\newpage
+\section*{附录 A2：完整源代码（逐行注释）}
+\addcontentsline{toc}{section}{附录 A2：完整源代码}
+
+与提交的代码压缩包完全一致（7 个文件，约 1028 行）。每条语句行均有中文注释说明作用与原因；
+因版面所限以小号等宽字体排版，长行自动换行，行号为源码真实行号。
+
+\subsection*{src/data.py —— 数据下载、切分、标准化、三通道特征与滑窗采样}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../src/data.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{src/models.py —— RNN 与 LSTM 同构模型定义}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../src/models.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{src/trainer.py —— 训练循环、人数口径评估、checkpoint 与早停}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../src/trainer.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{src/main.py —— 主实验入口（RNN vs LSTM 对比）}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../src/main.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{scripts/ablation\_hidden.py —— 隐藏层大小消融}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../scripts/ablation_hidden.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{scripts/gru\_compare.py —— RNN/GRU/LSTM 三方对比}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../scripts/gru_compare.py}
+\end{longcodebox}
+
+\newpage
+\subsection*{scripts/log\_compare.py —— 对数变换对照}
+\begin{longcodebox}
+\lstinputlisting[style=vscode]{../scripts/log_compare.py}
+\end{longcodebox}
+
+\clearpage
+\normalcolor
+\section*{附录 B：运行截图}
+\addcontentsline{toc}{section}{附录 B：运行截图}
+
+以下为在本机（AMD RX 6750 GRE，ROCm 7.1）实际运行主实验的终端记录；
+输出首行打印学号与日期作为本人运行凭证：
+
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\centering\vspace{2.2cm} 截图占位：\texttt{python src/main.py} 完整运行输出\\（首行含学号 2024611031 与运行日期）\vspace{2.2cm}}}
+\end{center}
+
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\centering\vspace{2.2cm} 截图占位：\texttt{python src/data.py} 数据自检输出\vspace{2.2cm}}}
+\end{center}
 
 \end{document}
