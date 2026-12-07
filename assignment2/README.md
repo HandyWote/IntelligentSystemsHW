@@ -25,10 +25,23 @@ uv run --no-project python src/data.py
 |---|---|---|---|---|
 | 朴素基线（抄上月） | — | 54.8 人 | — | — |
 | RNN (h32, L2) | 3,329 | 37.7 人 | 30.4 人 | 赢基线 |
+| GRU (h32, L2) | 9,921 | 18.2 人 | 15.3 人 | 赢基线 |
 | **LSTM (h32, L2)** | **13,217** | **16.8 人** | **14.3 人** | **赢基线** |
 
 关键设计：输入 = [标准化乘客数, sin(月), cos(月)] 3 通道（循环位置编码）；
 预测目标 = 标准化月增量（差分），推理时加回上月值还原——消除趋势外推问题
 （Box–Jenkins 差分平稳化 + 有界激活外推受限，详见报告）。
+
+## 加分实验（scripts/，同种子 1031 可复现）
+
+```bash
+uv run --no-project python scripts/ablation_hidden.py   # 隐藏层 16/32/64/128 消融：h=32 最优 (test 17.0 人)
+uv run --no-project python scripts/gru_compare.py       # RNN/GRU/LSTM 三方对比 (37.7/18.2/16.8 人)
+uv run --no-project python scripts/log_compare.py       # log+差分 11.4 人 胜 纯差分 16.8 人
+```
+
+隐藏层消融呈现容量权衡：h=128 dev 最低 (16.7 人) 但 test 泛化不动 (21.0 人)，
+89 个训练窗口撑不起 20 万参数；log 对照与经典 airline 模型（先对数再差分）设计一致，
+log 管线在各自标准化口径下 dev 误差 0.110 vs 0.239。
 
 最终权重训练后保存在 `data/checkpoint_LSTM.pt` / `data/checkpoint_RNN.pt`。
