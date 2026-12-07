@@ -277,6 +277,74 @@ LSTM 比 RNN 低 55.6\%，两者均赢基线；LSTM 约 4 倍的参数量换来�
 朴素 RNN 隐状态每步被完全覆写，长程记忆难以跨越 12 步窗口，欠拟合；
 LSTM 靠门控选择性写入/遗忘，dev 一路降到 0.24 后才过拟合回升。
 
+\subsection{第二组对比：隐藏层大小消融}
+\label{sec:hidden}
+
+任务书要求的可选第二组对比：固定 LSTM(2 层)，隐藏层取 16/32/64/128 四档，其余设置全同：
+
+\begin{table}[H]
+\centering
+\caption{隐藏层大小消融（单位：人；耗时为 GPU 全程训练墙钟时间）}
+\label{tab:hidden}
+\begin{tabular}{lccccc}
+\toprule
+hidden & 参数量 & 训练耗时 & test RMSE & test MAE & best dev RMSE \\
+\midrule
+16 & 3{,}537 & 0.5 s & 27.3 & 22.8 & 28.7 \\
+\textbf{32} & \textbf{13{,}217} & 0.4 s & \textbf{17.0} & \textbf{14.7} & 21.0 \\
+64 & 51{,}009 & 0.4 s & 23.0 & 18.7 & 20.8 \\
+128 & 200{,}321 & 0.8 s & 21.0 & 17.5 & \textbf{16.7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{assets/loss_hidden_ablation.png}
+    \caption{隐藏层大小消融：四条 dev 曲线同图（虚线为朴素基线）}
+    \label{fig:hidden}
+\end{figure}
+
+呈典型容量权衡（图\ref{fig:hidden}）：h=16 在 0.42 进入欠拟合平台；h=128 的 dev 最低
+（16.7）但 test 不是最好（21.0）——89 个训练窗口撑不起 20 万参数，验证段拟合的规律
+到测试段泛化不动；h=32 恰好匹配数据规模，test 最优。\footnote{消融脚本中 h=32 复跑为
+17.0 人，与主实验 16.8 人的差异源于 GPU 非逐位浮点确定性，属同实验正常浮动。}
+
+\subsection{GRU 三方对比（加分项）}
+\label{sec:gru}
+
+加分项要求增加 GRU 与 RNN、LSTM 三方同设置对比：
+
+\begin{table}[H]
+\centering
+\caption{RNN vs GRU vs LSTM 三方对比（单位：人；全同设置 h=32, L=2）}
+\label{tab:gru}
+\begin{tabular}{lccccc}
+\toprule
+模型 & 门数 & 参数量 & 训练耗时 & test RMSE & test MAE \\
+\midrule
+朴素基线 & --- & --- & --- & 54.8 & --- \\
+RNN & 1 & 3{,}329 & 0.4 s & 37.7 & 30.4 \\
+GRU & 3 & 9{,}921 & 0.6 s & 18.2 & 15.3 \\
+LSTM & 4 & 13{,}217 & 0.4 s & \textbf{16.8} & \textbf{14.3} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GRU 每层参数恰为 LSTM 的 3/4（3 门对 4 门，每门都是一套 $W{+}U{+}2b$：
+$9{,}921-33=9{,}888=13{,}184\times3/4$），参数量推导与实测完全一致。
+效果排序 LSTM $>$ GRU $>$ RNN：GRU 的更新门/重置门已能跨步携带季节信息，
+比 RNN 的单隐状态覆写强得多（18.2 vs 37.7），但细胞状态缺失使其对 12 步窗口的
+长程记忆仍略逊 LSTM（18.2 vs 16.8）。三者均赢基线；GRU 以 75\% 的参数量拿到
+与 LSTM 相近的精度，是参数受限场景的合理选择。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{assets/loss_rnn_gru_lstm.png}
+    \caption{RNN vs GRU vs LSTM 训练/验证曲线同图（虚线为朴素基线）}
+    \label{fig:gru}
+\end{figure}
+
 \subsection{逐点预测}
 
 \begin{figure}[H]
@@ -299,7 +367,8 @@ LSTM 靠门控选择性写入/遗忘，dev 一路降到 0.24 后才过拟合回�
 
 循环层内每个门控都是一套完整变换：输入到隐层矩阵 $W$、隐层到隐层矩阵 $U$、
 两个偏置向量 $b$。RNN 只有 1 套（更新隐状态），LSTM 有 4 套（输入门/遗忘门/
-输出门/候选记忆）。代入 input$=3$、$h=32$、$L=2$ 实测：RNN 每层为
+输出门/候选记忆），GRU 为 3 套（更新门/重置门/候选记忆）——GRU 全模型参数
+$9{,}921$ 恰为 LSTM 的 3/4。代入 input$=3$、$h=32$、$L=2$ 实测：RNN 每层为
 $W{+}U{+}2b$，层 1: $3{\times}32{+}32{\times}32{+}64=1{,}184$，
 层 2: $32{\times}32{+}32{\times}32{+}64=2{,}112$，合计 3{,}296，加线性头 33 → \textbf{3{,}329}；
 LSTM 每层恰为 RNN 的 4 倍：$4{\times}1{,}184=4{,}736$ 与 $4{\times}2{,}112=8{,}448$，
@@ -345,8 +414,10 @@ LSTM 赢 38.1 人。原因与任务书预期一致：LSTM 的门控让细胞状�
 
 最终版本（v2）：3 通道输入（乘客数 + 月份 $\sin/\cos$ 循环位置编码）+ 增量目标
 （一阶差分），全同设置下 LSTM test RMSE \textbf{16.8 人}（朴素基线 54.8 人，降低 69\%；
-RNN 同设置 37.7 人）。版本 1 的两条架构缺陷（通道过瘦、绝对值外推）经消融实验确认
-缺一不可，修复后连更强的季节基线（38.4 人）也被打败。
+RNN 同设置 37.7 人，GRU 18.2 人）。版本 1 的两条架构缺陷（通道过瘦、绝对值外推）经消融实验确认
+缺一不可，修复后连更强的季节基线（38.4 人）也被打败。第二组对比（隐藏层 16/32/64/128）
+显示 h=32 最适配 89 窗口的小数据（第\ref{sec:hidden}节），三方对比显示门控数量
+与长程记忆能力正相关：LSTM $>$ GRU $>$ RNN（第\ref{sec:gru}节）。
 
 遗留限制：测试段仅 3 个评估窗口，指标方差大；单一 seed 未做多种子平均。
 下一步可做：窗口长度消融（12/18/24）、多种子均值报告、季节差分作为第二目标。
