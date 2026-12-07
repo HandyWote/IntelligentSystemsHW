@@ -102,6 +102,7 @@ jobs:
           mkdir -p dist/staging dist
           mkdir -p "dist/staging/${STEM}/src" "dist/staging/${STEM}/results"
           cp src/*.py "dist/staging/${STEM}/src/"
+          if [ -d scripts ]; then mkdir -p "dist/staging/${STEM}/scripts"; cp scripts/*.py "dist/staging/${STEM}/scripts/"; fi
           for f in README.md requirements.txt pyproject.toml; do
             [ -f "$f" ] && cp "$f" "dist/staging/${STEM}/"
           done
