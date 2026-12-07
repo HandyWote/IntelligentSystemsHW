@@ -603,12 +603,17 @@ $ HSA_OVERRIDE_GFX_VERSION=10.3.0 uv run --no-project python scripts/log_compare
 以下为在本机（AMD RX 6750 GRE，ROCm 7.1）实际运行主实验的终端记录；
 输出首行打印学号与日期作为本人运行凭证：
 
-\begin{center}
-\fbox{\parbox{0.92\linewidth}{\centering\vspace{2.2cm} 截图占位：\texttt{python src/main.py} 完整运行输出\\（首行含学号 2024611031 与运行日期）\vspace{2.2cm}}}
-\end{center}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{assets/shot-main.png}
+    \caption{主实验运行记录：首行含姓名/学号/专业与运行日期，LSTM 赢基线 38.1 人}
+    \label{fig:shotmain}
+\end{figure}
 
-\begin{center}
-\fbox{\parbox{0.92\linewidth}{\centering\vspace{2.2cm} 截图占位：\texttt{python src/data.py} 数据自检输出\vspace{2.2cm}}}
-\end{center}
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.92\linewidth}{\centering\vspace{2.2cm} 截图占位：\texttt{python src/data.py} 数据自检输出\vspace{2.2cm}}}
+    \caption{数据管线自检输出（含形状断言与朴素基线 RMSE）}
+\end{figure}
 
 \end{document}
